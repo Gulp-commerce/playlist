@@ -6,6 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 <title>Sport</title>
 <style>
 *{box-sizing:border-box}
@@ -21,11 +23,14 @@ button{display:block;width:100%;padding:0;border:0;background:none;color:inherit
 .name{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px;overflow-wrap:anywhere}
 .on .pic{outline:3px solid #ffb000;outline-offset:2px}
 .on .name{color:#ffb000}
+#install{margin:12px 12px 0;width:calc(100% - 24px);padding:13px;border-radius:10px;background:#ffb000;color:#111;font-weight:600;text-align:center}
+#install[hidden]{display:none}
 button:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:10px}
 </style>
 </head>
 <body>
 <div id="stage"><div id="player"></div></div>
+<button id="install" hidden>Zum Startbildschirm hinzufügen</button>
 <ul id="list"></ul>
 <script>
 // Wert hinter "list=" aus dem Playlist-Link
@@ -132,6 +137,13 @@ function onYouTubeIframeAPIReady() {
     }
   });
 }
+
+// Chrome meldet sich, sobald die Seite installiert werden kann
+const install = document.getElementById("install");
+let ask = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; install.hidden = false; });
+addEventListener("appinstalled", () => { install.hidden = true; });
+install.onclick = () => { if (ask) ask.prompt(); ask = null; install.hidden = true; };
 
 render();
 const s = document.createElement("script");
