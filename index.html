@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Playlist</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;font:18px system-ui,sans-serif}
+iframe{display:block;border:0;width:100%;height:100vh;height:100dvh}
+p{margin:0;padding:40vh 24px 0;text-align:center}
+</style>
+</head>
+<body>
+<script>
+// Wert hinter "list=" aus dem Playlist-Link
+const PLAYLIST_ID = "";
+
+if (PLAYLIST_ID) {
+  const f = document.createElement("iframe");
+  f.title = "Playlist";
+  f.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+  f.allowFullscreen = true;
+  f.referrerPolicy = "strict-origin-when-cross-origin";
+  f.src = "https://www.youtube-nocookie.com/embed/videoseries?list=" + encodeURIComponent(PLAYLIST_ID) + "&rel=0&playsinline=1";
+  document.body.append(f);
+} else {
+  const p = document.createElement("p");
+  p.textContent = "Noch keine Playlist eingetragen.";
+  document.body.append(p);
+}
+</script>
+</body>
+</html>
