@@ -15,6 +15,7 @@ html{color-scheme:dark}
 body{margin:0;background:#111;color:#f2f2f2;font:15px/1.35 system-ui,sans-serif}
 #stage{position:sticky;top:0;z-index:1;background:#000;aspect-ratio:16/9;width:100%;max-height:60vh}
 #stage iframe{display:block;border:0;width:100%;height:100%}
+#stage:fullscreen{position:static;aspect-ratio:auto;width:100vw;height:100vh;max-height:none}
 #list{list-style:none;margin:0;padding:12px;display:grid;gap:16px 12px;grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}
 button{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pic{position:relative;display:block;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#222}
@@ -23,6 +24,7 @@ button{display:block;width:100%;padding:0;border:0;background:none;color:inherit
 .name{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px;overflow-wrap:anywhere}
 .on .pic{outline:3px solid #ffb000;outline-offset:2px}
 .on .name{color:#ffb000}
+#full{margin:12px 12px 0;width:calc(100% - 24px);padding:11px;border:1px solid #555;border-radius:10px;text-align:center}
 #install{margin:12px 12px 0;width:calc(100% - 24px);padding:13px;border-radius:10px;background:#ffb000;color:#111;font-weight:600;text-align:center}
 #install[hidden]{display:none}
 button:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:10px}
@@ -30,6 +32,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:10p
 </head>
 <body>
 <div id="stage"><div id="player"></div></div>
+<button id="full">Vollbild quer</button>
 <button id="install" hidden>Zum Startbildschirm hinzufügen</button>
 <ul id="list"></ul>
 <script>
@@ -108,8 +111,21 @@ async function loadTitle(id, node) {
   } catch (e) {}
 }
 
+// Vollbild im Querformat; verlassen mit der Zurück-Geste
+const stage = document.getElementById("stage");
+let fullFor = null;
+async function goFull() {
+  try {
+    if (!document.fullscreenElement) await stage.requestFullscreen({ navigationUI: "hide" });
+    await screen.orientation.lock("landscape");
+  } catch (e) {}
+}
+document.getElementById("full").onclick = goFull;
+
 function play(id, i) {
   if (!ready) return;
+  fullFor = id;
+  goFull();
   if (live) player.playVideoAt(i); else player.loadVideoById(id);
   mark(id);
 }
@@ -123,16 +139,20 @@ function onYouTubeIframeAPIReady() {
   player = new YT.Player("player", {
     host: "https://www.youtube-nocookie.com",
     width: "100%", height: "100%",
-    playerVars: { listType: "playlist", list: PLAYLIST_ID, rel: 0, playsinline: 1 },
+    playerVars: { listType: "playlist", list: PLAYLIST_ID, rel: 0, playsinline: 1, fs: 0 },
     events: {
       onReady() {
         ready = true;
         let n = 0;
         const t = setInterval(() => { sync(); if (live || ++n > 20) clearInterval(t); }, 500);
       },
-      onStateChange() {
+      onStateChange(e) {
         sync();
-        if (live && ids[player.getPlaylistIndex()]) mark(ids[player.getPlaylistIndex()]);
+        const id = live && ids[player.getPlaylistIndex()];
+        if (id) mark(id);
+        // Start über den Play-Knopf im Player: je Video nur einmal, damit Pause/Weiter nicht wieder umschaltet
+        if (id && (e.data === 1 || e.data === 3) && fullFor !== id) { fullFor = id; goFull(); }
+        if (id && e.data === 0 && id === ids[ids.length - 1] && document.fullscreenElement) document.exitFullscreen();
       }
     }
   });
