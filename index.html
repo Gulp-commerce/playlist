@@ -27,6 +27,14 @@ button{display:block;width:100%;padding:0;border:0;background:none;color:inherit
 #full{margin:12px 12px 0;width:calc(100% - 24px);padding:11px;border:1px solid #555;border-radius:10px;text-align:center}
 #install{margin:12px 12px 0;width:calc(100% - 24px);padding:13px;border-radius:10px;background:#ffb000;color:#111;font-weight:600;text-align:center}
 #install[hidden]{display:none}
+#tools{padding:12px 12px 0}
+#q{width:100%;padding:11px 14px;border:1px solid #555;border-radius:10px;background:#1c1c1c;color:inherit;font:16px system-ui,sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{width:auto;padding:8px 13px;border:1px solid #555;border-radius:99px}
+.chips button[aria-pressed=true]{background:#ffb000;border-color:#ffb000;color:#111;font-weight:600}
+#none{padding:28px 12px;text-align:center}
+#none button{width:auto;margin:12px auto 0;padding:10px 16px;border:1px solid #555;border-radius:10px}
+[hidden]{display:none!important}
 button:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:10px}
 </style>
 </head>
@@ -34,44 +42,109 @@ button:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:10p
 <div id="stage"><div id="player"></div></div>
 <button id="full">Vollbild quer</button>
 <button id="install" hidden>Zum Startbildschirm hinzufügen</button>
+<div id="tools">
+<input id="q" type="search" placeholder="Suchen, z. B. Knie oder Schlaf" aria-label="Videos suchen" autocomplete="off" enterkeyhint="search">
+<div class="chips" id="kinds" role="group" aria-label="Art"></div>
+<div class="chips" id="times" role="group" aria-label="Dauer"></div>
+</div>
 <ul id="list"></ul>
+<div id="none" hidden>Kein passendes Video gefunden.<button id="reset">Filter zurücksetzen</button></div>
 <script>
 // Wert hinter "list=" aus dem Playlist-Link
 const PLAYLIST_ID = "PLASTrhpihzNc";
 
-// Titel und Dauer der bekannten Videos. Neue Videos kommen automatisch dazu.
+// Titel, Dauer und Art der bekannten Videos (k Kraft, h HIIT, m Mobility, a Atmung).
+// Neue Videos kommen automatisch dazu, ihre Art wird aus dem Titel geraten.
 const KNOWN = {
-"52ZYyeOVIeU":["Full Body Pilates Workout 20","21:25"],
-"jeHZy6FoZr0":["10 Min. Hip Mobility & Stretches to Unlock Hips","11:34"],
-"RiD13TveEpg":["15 Min. Stability Routine | Prevent Knee Pain","15:22"],
-"nB5hPPyqcPI":["10 Min Morning Yoga Stretch & Full Body Mobility","13:11"],
-"gBtrK7CRHJ8":["Fall Asleep Fast | 15 Minute Night Time Breathwork","20:00"],
-"jWXkDny18to":["Breathing Routine To Help Fall Asleep | 1 Minute Breath Holds","16 Min."],
-"oLsonHQJOUc":["15-Minute FULL BODY Workout | Bodyweight Only","14:43"],
-"OfszqDB_a40":["20 Min Full Body Calisthenics Workout at Home","22 Min."],
-"UIPvIYsjfpo":["30 Min Full Body Workout with Warm Up","32 Min."],
-"Yu20j5jGHTc":["20 Minute Full Body Workout","22 Min."],
-"KqCdLmC0Gxw":["25 Min. Bodyweight Routine for Bulletproof Knees","25 Min."],
-"9Slz5XXmLpM":["10 Min. Balancing + Stability For Runners & Athletes","11:46"],
-"npXnygrcqNo":["20 Minutes to Feel Loose and Ready Before Your First Coffee","21 Min."],
-"t6mqHs_cUiY":["30 Min. Deep Squat Mobility Workout","33 Min."],
-"ncZ1jczlv14":["10 Min. Daily Mobility for Desk Workers","13:26"],
-"lD-NRpLzywI":["40 Min. Primal Mobility Workout","40 Min."],
-"npofZutKsfA":["25 Min Full Body HIIT Workout at Home","31 Min."],
-"-hSma-BRzoo":["20 Min Fat Burning HIIT Workout","20 Min."],
-"J212vz33gU4":["15 Min Intense HIIT Workout","15 Min."],
-"KLk2BCF9utw":["HARDEST 12 Min Workout | Full Body","12:53"],
-"96hYuizB9Qg":["20 Min Full Body Military Calisthenics","21 Min."],
-"1V4BULjaphM":["10 Minute Yin Breathwork To Calm Your Nervous System","14:57"],
-"CuIA5pkzHJU":["15 Minute Relaxing Breathwork | Nervous System Reset","21 Min."],
-"ONsvMaytg_0":["Breathwork To Help Support The Release Of DMT (3 Rounds)","19 Min."],
-"Nt8KSa_7VNk":["30 Min. Mobility Workout | Full Body, No Talking","31 Min."],
-"Gj2LTxMZd4Y":["12 Minute Guided Breathwork for Energy and Gratitude","14:57"],
-"QoB9wpuO688":["TRE Follow-Along Session with Dr. Berceli","24 Min."]
+"52ZYyeOVIeU":["Full Body Pilates Workout 20","21:25","k"],
+"jeHZy6FoZr0":["10 Min. Hip Mobility & Stretches to Unlock Hips","11:34","m"],
+"RiD13TveEpg":["15 Min. Stability Routine | Prevent Knee Pain","15:22","m"],
+"nB5hPPyqcPI":["10 Min Morning Yoga Stretch & Full Body Mobility","13:11","m"],
+"gBtrK7CRHJ8":["Fall Asleep Fast | 15 Minute Night Time Breathwork","20:00","a"],
+"jWXkDny18to":["Breathing Routine To Help Fall Asleep | 1 Minute Breath Holds","16 Min.","a"],
+"oLsonHQJOUc":["15-Minute FULL BODY Workout | Bodyweight Only","14:43","k"],
+"OfszqDB_a40":["20 Min Full Body Calisthenics Workout at Home","22 Min.","k"],
+"UIPvIYsjfpo":["30 Min Full Body Workout with Warm Up","32 Min.","k"],
+"Yu20j5jGHTc":["20 Minute Full Body Workout","22 Min.","k"],
+"KqCdLmC0Gxw":["25 Min. Bodyweight Routine for Bulletproof Knees","25 Min.","m"],
+"9Slz5XXmLpM":["10 Min. Balancing + Stability For Runners & Athletes","11:46","m"],
+"npXnygrcqNo":["20 Minutes to Feel Loose and Ready Before Your First Coffee","21 Min.","m"],
+"t6mqHs_cUiY":["30 Min. Deep Squat Mobility Workout","33 Min.","m"],
+"ncZ1jczlv14":["10 Min. Daily Mobility for Desk Workers","13:26","m"],
+"lD-NRpLzywI":["40 Min. Primal Mobility Workout","40 Min.","m"],
+"npofZutKsfA":["25 Min Full Body HIIT Workout at Home","31 Min.","h"],
+"-hSma-BRzoo":["20 Min Fat Burning HIIT Workout","20 Min.","h"],
+"J212vz33gU4":["15 Min Intense HIIT Workout","15 Min.","h"],
+"KLk2BCF9utw":["HARDEST 12 Min Workout | Full Body","12:53","k"],
+"96hYuizB9Qg":["20 Min Full Body Military Calisthenics","21 Min.","k"],
+"1V4BULjaphM":["10 Minute Yin Breathwork To Calm Your Nervous System","14:57","a"],
+"CuIA5pkzHJU":["15 Minute Relaxing Breathwork | Nervous System Reset","21 Min.","a"],
+"ONsvMaytg_0":["Breathwork To Help Support The Release Of DMT (3 Rounds)","19 Min.","a"],
+"Nt8KSa_7VNk":["30 Min. Mobility Workout | Full Body, No Talking","31 Min.","m"],
+"Gj2LTxMZd4Y":["12 Minute Guided Breathwork for Energy and Gratitude","14:57","a"],
+"QoB9wpuO688":["TRE Follow-Along Session with Dr. Berceli","24 Min.","a"]
 };
 
 const list = document.getElementById("list");
-let ids = Object.keys(KNOWN), live = false, ready = false, current = null, player;
+let ids = Object.keys(KNOWN), live = false, ready = false, current = null, loaded = null, player;
+
+// ---- Suche und Filter ----
+const KINDS = [["", "Alle"], ["k", "Kraft"], ["h", "HIIT"], ["m", "Mobility"], ["a", "Atmung"]];
+const TIMES = [["s", "bis 15 Min."], ["m", "16–25 Min."], ["l", "ab 26 Min."]];
+// Deutsche Suchwörter zu den meist englischen Titeln
+const WORDS = [
+  [/knee/i, "knie"], [/hip/i, "hüfte"], [/squat/i, "kniebeuge beine"], [/stretch/i, "dehnen dehnung"],
+  [/sleep|night/i, "schlaf schlafen einschlafen abend nacht"], [/morning|coffee/i, "morgen morgens früh"],
+  [/breath/i, "atmen atmung atemübung"], [/calm|relax|nervous|release/i, "entspannung entspannen beruhigen ruhe stress nerven"],
+  [/desk|sitting/i, "büro schreibtisch sitzen rücken"], [/balanc|stability/i, "gleichgewicht stabilität"],
+  [/runner/i, "laufen läufer joggen"], [/full body/i, "ganzkörper"], [/fat burn|cardio/i, "ausdauer fett"],
+  [/bodyweight|calisthenics/i, "eigengewicht"], [/energy/i, "energie"]
+];
+const KINDWORDS = { k: "kraft training", h: "hiit cardio ausdauer", m: "mobility mobilität beweglichkeit", a: "atmung entspannung" };
+let kind = "", span = "";
+const q = document.getElementById("q"), none = document.getElementById("none");
+const plain = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
+
+function kindOf(id) {
+  const [title, , k] = KNOWN[id] || [""];
+  if (k) return k;
+  if (/breath|sleep|calm|relax|meditat|atem|schlaf|entspann/i.test(title)) return "a";
+  if (/hiit|cardio|fat burn/i.test(title)) return "h";
+  if (/mobility|stretch|yoga|stability|balanc|dehn|loose/i.test(title)) return "m";
+  if (/workout|strength|calisthenics|pilates|kraft|training/i.test(title)) return "k";
+  return "";
+}
+
+function fits(id) {
+  const [title, time] = KNOWN[id] || ["", ""], k = kindOf(id);
+  if (kind && k !== kind) return false;
+  const min = parseInt(time, 10);
+  if (span && min && span !== (min <= 15 ? "s" : min <= 25 ? "m" : "l")) return false;
+  const hay = plain([title, KINDWORDS[k] || "", ...WORDS.filter(w => w[0].test(title)).map(w => w[1])].join(" "));
+  return plain(q.value).split(/\s+/).every(w => hay.includes(w));
+}
+
+function filter() {
+  let n = 0;
+  for (const li of list.children) { li.hidden = !fits(li.dataset.id); if (!li.hidden) n++; }
+  none.hidden = n > 0;
+  for (const b of document.querySelectorAll("#kinds button")) b.setAttribute("aria-pressed", b.value === kind);
+  for (const b of document.querySelectorAll("#times button")) b.setAttribute("aria-pressed", b.value === span);
+}
+
+function chips(box, items, pick) {
+  for (const [value, text] of items) {
+    const b = el("button", "", text);
+    b.value = value;
+    b.onclick = () => { pick(value); filter(); };
+    document.getElementById(box).append(b);
+  }
+}
+chips("kinds", KINDS, v => { kind = kind === v ? "" : v; });
+chips("times", TIMES, v => { span = span === v ? "" : v; });
+q.oninput = filter;
+q.onkeydown = e => { if (e.key === "Enter") q.blur(); };
+document.getElementById("reset").onclick = () => { q.value = kind = span = ""; filter(); };
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -86,7 +159,7 @@ function mark(id) {
 }
 
 function render() {
-  list.replaceChildren(...ids.map((id, i) => {
+  list.replaceChildren(...ids.map(id => {
     const [title, time] = KNOWN[id] || ["Neues Video", ""];
     const li = el("li"), b = el("button"), pic = el("span", "pic"), img = el("img"), name = el("span", "name", title);
     li.dataset.id = id;
@@ -95,19 +168,20 @@ function render() {
     pic.append(img);
     if (time) pic.append(el("span", "time", time));
     b.append(pic, name);
-    b.onclick = () => play(id, i);
+    b.onclick = () => play(id);
     li.append(b);
     if (!KNOWN[id]) loadTitle(id, name);
     return li;
   }));
   mark(current);
+  filter();
 }
 
 async function loadTitle(id, node) {
   try {
     const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + id));
     const t = (await r.json()).title;
-    if (t) { KNOWN[id] = [t, ""]; node.textContent = t; }
+    if (t) { KNOWN[id] = [t, ""]; node.textContent = t; filter(); }
   } catch (e) {}
 }
 
@@ -122,17 +196,23 @@ async function goFull() {
 }
 document.getElementById("full").onclick = goFull;
 
-function play(id, i) {
+function play(id) {
   if (!ready) return;
   fullFor = id;
   goFull();
-  if (live) player.playVideoAt(i); else player.loadVideoById(id);
+  loaded = id;
+  player.loadVideoById(id); // einzeln laden, damit danach nicht das nächste startet
   mark(id);
 }
 
 function sync() {
   const got = player.getPlaylist && player.getPlaylist();
-  if (got && got.length && !live) { live = true; ids = got; render(); }
+  if (got && got.length && !live) {
+    live = true; ids = got; render();
+    // Playlist-Modus verlassen, sonst liefe nach jedem Video das nächste
+    const s = player.getPlayerState();
+    if (!loaded && s !== 1 && s !== 3) { loaded = ids[0]; player.cueVideoById(loaded); }
+  }
 }
 
 function onYouTubeIframeAPIReady() {
@@ -148,11 +228,19 @@ function onYouTubeIframeAPIReady() {
       },
       onStateChange(e) {
         sync();
-        const id = live && ids[player.getPlaylistIndex()];
-        if (id) mark(id);
-        // Start über den Play-Knopf im Player: je Video nur einmal, damit Pause/Weiter nicht wieder umschaltet
-        if (id && (e.data === 1 || e.data === 3) && fullFor !== id) { fullFor = id; goFull(); }
-        if (id && e.data === 0 && id === ids[ids.length - 1] && document.fullscreenElement) document.exitFullscreen();
+        const id = loaded || (live && ids[player.getPlaylistIndex()]);
+        if (!id) return;
+        if (e.data === 1 || e.data === 3) {
+          mark(id);
+          // Start über den Play-Knopf im Player: je Video nur einmal, damit Pause/Weiter nicht wieder umschaltet
+          if (fullFor !== id) { fullFor = id; goFull(); }
+        }
+        if (e.data === 0) {
+          // Video zu Ende: anhalten, Vollbild verlassen, keine Vorschläge zeigen
+          loaded = id; fullFor = null;
+          player.cueVideoById(id);
+          if (document.fullscreenElement) document.exitFullscreen();
+        }
       }
     }
   });
