@@ -34,6 +34,21 @@ button{display:block;width:100%;padding:0;border:0;background:none;color:inherit
 .chips button[aria-pressed=true]{background:#ffb000;border-color:#ffb000;color:#111;font-weight:600}
 #none{padding:28px 12px;text-align:center}
 #none button{width:auto;margin:12px auto 0;padding:10px 16px;border:1px solid #555;border-radius:10px}
+.done{display:block;margin-top:3px;color:#ffb000;font-size:13px}
+#tabs{margin:12px 12px 0}
+#tabs button{flex:1;border-radius:10px}
+#log{padding:12px}
+#sums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 6px;text-align:center}
+#sums div{padding:10px 4px;border-radius:10px;background:#1c1c1c}
+#sums dt{font-size:13px;color:#bbb}
+#sums dd{margin:0;font-size:24px;font-weight:700;color:#ffb000}
+#log h2{margin:18px 0 6px;font-size:15px}
+#log ul{list-style:none;margin:0;padding:0}
+#log li{display:flex;align-items:center;gap:10px;padding:6px 0}
+#log img{flex:none;width:92px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#222}
+#log li span{flex:1;min-width:0;overflow-wrap:anywhere}
+#log small{display:block;color:#bbb;font-size:13px}
+#log li button{flex:none;width:44px;height:44px;text-align:center;color:#bbb;font-size:20px}
 [hidden]{display:none!important}
 button:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:10px}
 </style>
@@ -42,6 +57,9 @@ button:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:10p
 <div id="stage"><div id="player"></div></div>
 <button id="full">Vollbild quer</button>
 <button id="install" hidden>Zum Startbildschirm hinzufügen</button>
+<div id="tabs" class="chips" role="group" aria-label="Ansicht"><button id="tabV" aria-pressed="true" style="text-align:center">Videos</button><button id="tabL" aria-pressed="false" style="text-align:center">Verlauf</button></div>
+<section id="log" aria-label="Verlauf" hidden></section>
+<div id="videos">
 <div id="tools">
 <input id="q" type="search" placeholder="Suchen, z. B. Knie oder Schlaf" aria-label="Videos suchen" autocomplete="off" enterkeyhint="search">
 <div class="chips" id="kinds" role="group" aria-label="Art"></div>
@@ -49,6 +67,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:10p
 </div>
 <ul id="list"></ul>
 <div id="none" hidden>Kein passendes Video gefunden.<button id="reset">Filter zurücksetzen</button></div>
+</div>
 <script>
 // Wert hinter "list=" aus dem Playlist-Link
 const PLAYLIST_ID = "PLASTrhpihzNc";
@@ -132,6 +151,102 @@ function filter() {
   for (const b of document.querySelectorAll("#times button")) b.setAttribute("aria-pressed", b.value === span);
 }
 
+// ---- Verlauf und Zähler (nur in diesem Browser gespeichert) ----
+const COUNT_FROM = 0.5;               // ab diesem Anteil gesehener Zeit zählt ein Workout
+const RESUME_MS = 6 * 3600 * 1000;    // so lange wird ein angefangenes Video weitergezählt
+function read(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+}
+function write(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+// Einträge: { id, t: Zeitpunkt, title }
+const getLog = () => { const l = read("sport.log", []); return Array.isArray(l) ? l : []; };
+
+const day = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d; };
+function ago(t) {
+  const n = Math.round((day(Date.now()) - day(t)) / 864e5);
+  return n <= 0 ? "heute" : n === 1 ? "gestern" : "vor " + n + " Tagen";
+}
+
+function badges() {
+  const log = getLog();
+  for (const li of list.children) {
+    const mine = log.filter(e => e.id === li.dataset.id);
+    const node = li.querySelector(".done");
+    node.hidden = !mine.length;
+    if (mine.length) node.textContent = mine.length + "× gemacht · " + ago(Math.max(...mine.map(e => e.t)));
+  }
+}
+
+function showLog() {
+  const box = document.getElementById("log"), log = getLog().sort((a, b) => b.t - a.t);
+  const monday = day(Date.now()); monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  const first = day(Date.now()); first.setDate(1);
+  const sums = el("dl"); sums.id = "sums";
+  for (const [name, n] of [["Diese Woche", log.filter(e => e.t >= +monday).length], ["Dieser Monat", log.filter(e => e.t >= +first).length], ["Gesamt", log.length]]) {
+    const d = el("div"); d.append(el("dt", "", name), el("dd", "", String(n))); sums.append(d);
+  }
+  box.replaceChildren(sums);
+  if (!log.length) box.append(el("p", "", "Noch kein Workout gezählt. Sobald du mindestens die Hälfte eines Videos gesehen hast, steht es hier."));
+  let last = null, ul;
+  for (const e of log) {
+    if (+day(e.t) !== last) {
+      last = +day(e.t);
+      const date = new Date(e.t).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      const a = ago(e.t);
+      ul = el("ul");
+      box.append(el("h2", "", a === "heute" || a === "gestern" ? a[0].toUpperCase() + a.slice(1) + ", " + date : date), ul);
+    }
+    const li = el("li"), img = el("img"), text = el("span", "", (KNOWN[e.id] || [e.title])[0]), x = el("button", "", "×");
+    img.src = "https://i.ytimg.com/vi/" + encodeURIComponent(e.id) + "/mqdefault.jpg"; img.alt = ""; img.loading = "lazy";
+    text.append(el("small", "", new Date(e.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr"));
+    x.setAttribute("aria-label", "Eintrag löschen");
+    x.onclick = () => {
+      if (!confirm("Diesen Eintrag aus dem Verlauf löschen?")) return;
+      write("sport.log", getLog().filter(o => !(o.id === e.id && o.t === e.t)));
+      badges(); showLog();
+    };
+    li.append(img, text, x); ul.append(li);
+  }
+}
+
+function tab(log) {
+  document.getElementById("log").hidden = !log;
+  document.getElementById("videos").hidden = log;
+  document.getElementById("tabV").setAttribute("aria-pressed", !log);
+  document.getElementById("tabL").setAttribute("aria-pressed", log);
+  if (log) showLog(); else badges();
+}
+document.getElementById("tabV").onclick = () => tab(false);
+document.getElementById("tabL").onclick = () => tab(true);
+
+// Gesehene Zeit messen: nur echtes Abspielen zählt, Vorspulen nicht
+let seen = read("sport.seen", null), lastPos = null, lastWall = 0;
+const curId = () => loaded || (live && ids[player.getPlaylistIndex()]) || null;
+function freshSeen(id) { return { id, sec: 0, counted: false, t: Date.now() }; }
+function track() {
+  if (!ready || player.getPlayerState() !== 1) { lastPos = null; return; }
+  const id = curId(), pos = player.getCurrentTime(), total = player.getDuration(), now = Date.now();
+  if (!id || !total) return;
+  if (!seen || seen.id !== id || now - seen.t > RESUME_MS) { seen = freshSeen(id); lastPos = null; }
+  if (lastPos !== null) {
+    const step = pos - lastPos, max = (now - lastWall) / 1000 * (player.getPlaybackRate() || 1) + 1.5;
+    if (step > 0 && step <= max) seen.sec += step;
+  }
+  lastPos = pos; lastWall = now; seen.t = now;
+  if (!seen.counted && seen.sec >= total * COUNT_FROM) {
+    seen.counted = true;
+    write("sport.log", [...getLog(), { id, t: now, title: (KNOWN[id] || ["Video"])[0] }]);
+    badges();
+    if (!document.getElementById("log").hidden) showLog();
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  }
+  write("sport.seen", seen);
+}
+setInterval(track, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) badges(); });
+
 function chips(box, items, pick) {
   for (const [value, text] of items) {
     const b = el("button", "", text);
@@ -167,7 +282,7 @@ function render() {
     img.alt = ""; img.loading = "lazy";
     pic.append(img);
     if (time) pic.append(el("span", "time", time));
-    b.append(pic, name);
+    b.append(pic, name, el("span", "done"));
     b.onclick = () => play(id);
     li.append(b);
     if (!KNOWN[id]) loadTitle(id, name);
@@ -175,6 +290,7 @@ function render() {
   }));
   mark(current);
   filter();
+  badges();
 }
 
 async function loadTitle(id, node) {
@@ -201,6 +317,8 @@ function play(id) {
   fullFor = id;
   goFull();
   loaded = id;
+  if (seen && seen.id === id && seen.counted) seen = freshSeen(id);
+  lastPos = null;
   player.loadVideoById(id); // einzeln laden, damit danach nicht das nächste startet
   mark(id);
 }
@@ -228,7 +346,7 @@ function onYouTubeIframeAPIReady() {
       },
       onStateChange(e) {
         sync();
-        const id = loaded || (live && ids[player.getPlaylistIndex()]);
+        const id = curId();
         if (!id) return;
         if (e.data === 1 || e.data === 3) {
           mark(id);
@@ -237,7 +355,8 @@ function onYouTubeIframeAPIReady() {
         }
         if (e.data === 0) {
           // Video zu Ende: anhalten, Vollbild verlassen, keine Vorschläge zeigen
-          loaded = id; fullFor = null;
+          loaded = id; fullFor = null; lastPos = null;
+          if (seen && seen.counted) seen = freshSeen(id);
           player.cueVideoById(id);
           if (document.fullscreenElement) document.exitFullscreen();
         }
